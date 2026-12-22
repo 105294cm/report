@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>EMR Report Extractor v7.0</title>
+<title>EMR Report Extractor v7.1</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -134,7 +134,7 @@
   <div class="header">
     <div class="title-wrap">
       <h1>EMR Report Extractor</h1>
-      <span class="ver">v7.0</span>
+      <span class="ver">v7.1</span>
       <span id="reportBadge" class="badge">Ready</span>
     </div>
     <div class="btn-group">
@@ -856,99 +856,6 @@ function buildHnSummary(p) {
 
 
 /* ===== 影像報告解析（Breast US / CT / MRI） ===== */
-const SAMPLE_REPORT = [
-  "Impression:",
-  "1. Lt  Oral cavity carcinoma T4a N2b Mx , with aforementioned involvement (by",
-  "   AJCC 8th edition).",
-  "",
-  "----------------------------------------------------------------------",
-  "MR with and without contrast medium for tumor staging.",
-  "Range: skull base to lung apex",
-  "Protocol:",
-  "Sagittal T1WI, Axial T1WI, T2WI, Coronal T1WI, ST1R",
-  "Post-contrast Axial and Coronal T1WI with fat suppression",
-  "The images showed:",
-  "",
-  "1.Tumor location / Size",
-  "  (_) No evidence of primary tumor",
-  "  (_) Not assessable",
-  "  Laterally： (v) Left  (_) Right  (_) Bilateral",
-  "  Tumor location：",
-  "  (_) Upper Lip (_) Lower Lip (_) Upper gingivobuccal mucosa",
-  "  (v) Lower gingivobuccal mucosa  (_) Hard palate",
-  "  (_) Oral tongue (_) Mouth floor (_) Retromolar trigone (_) Others: ________",
-  "  Size: _32____ mm (largest diameter) ; __22___ mm (depth)",
-  "",
-  "2.Tumor invasion",
-  "  (_) Not assessable",
-  "  (_) No regional invasion",
-  "  (_) T1：≦ 2cm in greatest dimension",
-  "  (_) T2：2-4cm in greatest dimension",
-  "  (_) T3：> 4cm in greatest dimension",
-  "  (v) T4a：Moderately advanced local disease: tumor invades",
-  "      Lip：(v) Through cortical bone (_) Inferior alveolar nerve",
-  "           (v) Floor of mouth (_) Skin of face",
-  "      Oral cavity：(_) Through cortical bone",
-  "                   (_) Maxillary sinus (_) Skin of face",
-  "  (_) T4b：Very advanced local disease: tumor invades",
-  "           (_) Masticator space (_) Pterygoid plates (_) Skull base",
-  "           (_) Encase internal carotid artery",
-  "  (_) Others: ________",
-  "",
-  "3.Neck Lymph Node",
-  "  (_) Not assessable",
-  "  (_) No regional nodal metastasis",
-  "  (_) Yes, involved lymph nodes, maximum size of node：1.6 cm ( long axis )",
-  "    Level            Rt           Lt",
-  "    I                (_)          (v)",
-  "    II               (_)          (v)",
-  "    III              (_)          (_)",
-  "    IV               (_)          (_)",
-  "    V                (_)          (_)",
-  "    VI               (_)          (_)",
-  "    VII              (_)          (_)",
-  "",
-  "   Region            Rt           Lt",
-  " Facial nodes        (_)          (_)",
-  " Parapharyngeal      (_)          (_)",
-  " Parotid             (_)          (_)",
-  " Suboccipital",
-  " /retroauricular     (_)          (_)",
-  "",
-  "ENE(_): (_) A. Fat stranding/amorphous speculated margins",
-  "        (_) B. Confluent or matted",
-  "        (_) C. Vascular invasion/adhesion/tethering/encroachment/infiltration/",
-  "               encasement",
-  "        (_) D. Muscular invasion/adhesion/tehtering/infiltration",
-  "        (_) E. Nerve invasion/adhesion/tehtering/encroachment/infiltration/",
-  "               encasement",
-  "        (_) F. Other adjacent strucutres/organs invasion",
-  "        (_) G. Skin invasion",
-  "",
-  " (_)N1：Single ipsilateral lymph node, ≦ 3 cm in greatest dimension and ENE(-)",
-  " (_)N2a：Single ipsilateral lymph node > 3 cm, ≦6 cm in greatest dimension and",
-  "         ENE(-)",
-  " (v)N2b：Multiple ipsilateral lymph nodes, ≦6 cm in greatest dimension and",
-  "         ENE(-)",
-  " (_)N2c：Bilateral or contralateral lymph nodes, ≦6 cm in greatest dimension",
-  "        and ENE(-)",
-  " (_)N3a：Any lymph node >6 cm in greatest dimension and ENE(-)",
-  " (_)N3b：Any lymph node(s) and clinically overt ENE(+)",
-  " *ENE：Extranodal extension",
-  "",
-  "4. Distant metastasis (In this study)",
-  " (v) No or Equivocal",
-  " (_) Yes, location： __________",
-  "",
-  "5.Others：_______",
-  "",
-  "IMP:",
-  "1. Lt  Oral cavity carcinoma T4a N2b Mx , with aforementioned involvement (by",
-  "   AJCC 8th edition).",
-  "2. This nodal status evaluation has a 16% false negative rate and 50% false",
-  "   positive rate. Suggest clinical correlation."
-].join("\n");
-
 function cleanEng(str) {
   return String(str || "")
     .replace(/[\u3400-\u9FFF\uF900-\uFAFF]/g, "")
@@ -1090,7 +997,8 @@ function parseBreastUS(text) {
     if (bMatch) birads = "Category " + bMatch[1];
   }
 
-  return cleanEng(["Tumor Location: " + loc, "Tumor Size: " + sz, "Axillary LN: " + ax, "BI-RADS: " + birads].join("\n"));
+  const locSz = [loc, sz].filter(function(x) { return x !== "Not specified"; }).join(", ") || "Tumor location/size not specified";
+  return cleanEng([locSz, "Axillary LN: " + ax, "BI-RADS: " + birads].join("\n"));
 }
 
 function extractRowCells(line) {
@@ -1295,6 +1203,7 @@ function parseCTMRI(text) {
   }
 
   const tnStr = [tStage, nStage, mStage].filter(Boolean).join(" ") || "Not specified";
+  const locSize = [tumorLoc, tumorSize].filter(function(x) { return x && x !== "Not specified"; }).join(", ") || "Tumor location/size not specified";
 
   // 4. Local invasion line (colorectal-style)
   let invLine = "No regional invasion specified";
@@ -1360,7 +1269,7 @@ function parseCTMRI(text) {
     } else {
       const c3 = extractCheckedLabels(sec3);
       if (c3.some(function(x) { return /^Not assessable/i.test(x); })) nodeLine = "Neck LN not assessable";
-      else if (nStage && !/^N0$/i.test(nStage)) nodeLine = "Neck LN involved (" + nStage + "), level not specified" + (szTxt ? "; " + szTxt : "") + (eneTxt ? "; " + eneTxt : "");
+      else if (nStage && !/^N0$/i.test(nStage)) nodeLine = "Neck LN involved, level not specified" + (szTxt ? "; " + szTxt : "") + (eneTxt ? "; " + eneTxt : "");
     }
 
     // 實際侵犯範圍（只列勾選的侵犯部位，不加標題）
@@ -1370,8 +1279,8 @@ function parseCTMRI(text) {
   }
 
   const lines = isHN
-    ? [ "Tumor Location: " + tumorLoc, "Tumor Size: " + tumorSize, tBasis, nodeLine, "TN Stage: " + tnStr ]
-    : [ "Tumor Location: " + tumorLoc, "Tumor Size: " + tumorSize, invLine, nodeLine, "TN Stage: " + tnStr ];
+    ? [ locSize, tBasis, nodeLine, "TN Stage: " + tnStr ]
+    : [ locSize, invLine, nodeLine, "TN Stage: " + tnStr ];
   return cleanEng(lines.filter(Boolean).join("\n"));
 }
 
@@ -1460,7 +1369,7 @@ document.getElementById("copyBtn").addEventListener("click", function() {
   setTimeout(function() { btn.textContent = "Copy Result"; btn.classList.remove("btn-copied"); }, 1500);
 });
 
-document.getElementById("reportInput").value = SAMPLE_REPORT;
+document.getElementById("reportInput").focus();
 runExtract();
 </script>
 </body>
